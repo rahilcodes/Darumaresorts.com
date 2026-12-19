@@ -45,6 +45,25 @@
         setDrawerOpen(false);
       });
     });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && mobileDrawer.classList.contains('is-open')) {
+        setDrawerOpen(false);
+        menuToggle.focus();
+      }
+    });
+
+    var desktopMq = window.matchMedia('(min-width: 1024px)');
+    var handleDesktopChange = function (e) {
+      if (e.matches && mobileDrawer.classList.contains('is-open')) {
+        setDrawerOpen(false);
+      }
+    };
+    if (desktopMq.addEventListener) {
+      desktopMq.addEventListener('change', handleDesktopChange);
+    } else if (desktopMq.addListener) {
+      desktopMq.addListener(handleDesktopChange);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -96,15 +115,15 @@
     { src: './assets/images/pool-pergola-night.jpg', caption: 'Mosaic swimming pool and illuminated pergola deck at dusk.' },
     { src: './assets/images/sky-pavilions-day.jpg', caption: 'Elevated steel-staircase sky gazebos beside the lawn walkway by day.' },
     { src: './assets/images/sky-pavilions-night.jpg', caption: 'Elevated sky gazebos illuminated against the evening sky.' },
-    { src: './assets/images/pavilion-lanterns-day.jpg', caption: 'Covered upper gazebo seating bay in crisp morning light.' },
+    { src: './assets/images/pavilion-lanterns-day.jpg?v=2', caption: 'Covered upper gazebo seating bay in crisp morning light.' },
     { src: './assets/images/pavilion-lanterns-night.jpg', caption: 'Upper gazebo seating bay with warm roofline lighting and patterned pendant lamps.' },
     { src: './assets/images/lawn-picnic-day.jpg', caption: 'Main lawn pathway and timber picnic tables in morning light.' },
-    { src: './assets/images/lawn-picnic-night.jpg', caption: 'Bollard-lit garden path leading past picnic tables toward the illuminated pool.' },
+    { src: './assets/images/lawn-picnic-night.jpg?v=2', caption: 'Bollard-lit garden path leading past picnic tables toward the illuminated pool.' },
     { src: './assets/images/courtyard-swing-day.jpg', caption: 'Garden swing courtyard with wooden benches and palms by day.' },
-    { src: './assets/images/courtyard-swing-night.jpg', caption: 'Garden swing courtyard illuminated by hanging lanterns and tree uplights.' },
+    { src: './assets/images/courtyard-swing-night.jpg?v=2', caption: 'Garden swing courtyard illuminated by hanging lanterns and tree uplights.' },
     { src: './assets/images/veranda-walk-dusk.jpg', caption: 'Central evening walkway bordered by veranda dining and palms.' },
     { src: './assets/images/tree-walk-day.jpg', caption: 'Morning canopy along the central promenade beside the guest wing.' },
-    { src: './assets/images/tree-walk-dusk.jpg', caption: 'Tree-shaded promenade with illuminated lanterns at blue hour.' },
+    { src: './assets/images/tree-walk-dusk.jpg?v=2', caption: 'Tree-shaded promenade with illuminated lanterns at blue hour.' },
     { src: './assets/images/guest-wing-day.jpg', caption: 'Elevated daytime view over the white-roofed guest and convention wing.' },
     { src: './assets/images/guest-wing-night.jpg', caption: 'Guest wing and landscaped garden beds in evening lighting.' },
     { src: './assets/images/veranda-doors-night.jpg', caption: 'Covered veranda rooms with timber entry doors, potted palms, and sconces.' },
@@ -114,9 +133,9 @@
   var DUAL_MAP = {
     pool: { day: './assets/images/pool-pergola-day.jpg', night: './assets/images/pool-pergola-night.jpg' },
     pavilions: { day: './assets/images/sky-pavilions-day.jpg', night: './assets/images/sky-pavilions-night.jpg' },
-    lanterns: { day: './assets/images/pavilion-lanterns-day.jpg', night: './assets/images/pavilion-lanterns-night.jpg' },
-    picnic: { day: './assets/images/lawn-picnic-day.jpg', night: './assets/images/lawn-picnic-night.jpg' },
-    courtyard: { day: './assets/images/courtyard-swing-day.jpg', night: './assets/images/courtyard-swing-night.jpg' }
+    lanterns: { day: './assets/images/pavilion-lanterns-day.jpg?v=2', night: './assets/images/pavilion-lanterns-night.jpg' },
+    picnic: { day: './assets/images/lawn-picnic-day.jpg', night: './assets/images/lawn-picnic-night.jpg?v=2' },
+    courtyard: { day: './assets/images/courtyard-swing-day.jpg', night: './assets/images/courtyard-swing-night.jpg?v=2' }
   };
 
   var lightbox = document.getElementById('lightbox');
@@ -127,6 +146,9 @@
   var lbPrev = document.getElementById('lightbox-prev');
   var lbNext = document.getElementById('lightbox-next');
   var currentIndex = 0;
+  var lastFocusedBeforeLightbox = null;
+  var touchStartX = 0;
+  var touchStartY = 0;
 
   function renderLightbox(index) {
     currentIndex = (index + PROPERTY_ARCHIVE.length) % PROPERTY_ARCHIVE.length;
@@ -141,6 +163,7 @@
 
   function openLightboxBySrc(src) {
     if (!lightbox) return;
+    lastFocusedBeforeLightbox = document.activeElement;
     var foundIndex = PROPERTY_ARCHIVE.findIndex(function (item) {
       return item.src === src;
     });
@@ -156,6 +179,10 @@
     lightbox.classList.remove('is-open');
     lightbox.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    if (lastFocusedBeforeLightbox && typeof lastFocusedBeforeLightbox.focus === 'function') {
+      lastFocusedBeforeLightbox.focus();
+      lastFocusedBeforeLightbox = null;
+    }
   }
 
   document.querySelectorAll('[data-lightbox-src]').forEach(function (trigger) {
@@ -190,6 +217,21 @@
     lightbox.addEventListener('click', function (e) {
       if (e.target === lightbox) closeLightbox();
     });
+
+    lightbox.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    lightbox.addEventListener('touchend', function (e) {
+      if (!lightbox.classList.contains('is-open') || e.changedTouches.length !== 1) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        renderLightbox(dx < 0 ? currentIndex + 1 : currentIndex - 1);
+      }
+    }, { passive: true });
   }
 
   document.addEventListener('keydown', function (e) {
@@ -223,12 +265,27 @@
   var form = document.getElementById('inquiry-form');
   var emailBtn = document.getElementById('submit-email-btn');
   var feedback = document.getElementById('form-feedback');
+  var roomSelect = document.getElementById('room-category');
+
+  document.querySelectorAll('[data-select-room]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var val = btn.getAttribute('data-select-room');
+      if (roomSelect && val) {
+        roomSelect.value = val;
+      }
+      var stayRadio = document.querySelector('input[name="occasion"][value="Weekend / Overnight Stay"]');
+      if (stayRadio) {
+        stayRadio.checked = true;
+      }
+    });
+  });
 
   function getInquiryPayload() {
     var name = (document.getElementById('guest-name').value || '').trim();
     var phone = (document.getElementById('guest-phone').value || '').trim();
     var date = (document.getElementById('visit-date').value || '').trim();
     var guests = (document.getElementById('guest-count').value || '').trim();
+    var roomCategory = roomSelect ? (roomSelect.value || '').trim() : '';
     var notes = (document.getElementById('visit-notes').value || '').trim();
     var occasionChecked = document.querySelector('input[name="occasion"]:checked');
     var occasion = occasionChecked ? occasionChecked.value : 'Resort Inquiry';
@@ -253,6 +310,7 @@
       'Phone: ' + phone,
       'Visit Type: ' + occasion
     ];
+    if (roomCategory) lines.push('Room Category: ' + roomCategory);
     if (date) lines.push('Preferred Date: ' + date);
     if (guests) lines.push('Estimated Guests: ' + guests);
     if (notes) lines.push('Notes: ' + notes);
